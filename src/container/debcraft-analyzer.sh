@@ -123,6 +123,9 @@ done
 # consider keeping around colored logs in addition to plain logs for some files
 sed -e 's/\x1b\[[0-9;]*[mK]//g' -i ./*.log
 
+# Find the current changes file and ensure only one file is returned
+CURRENT_CHANGES_FILE="$(find . -maxdepth 1 -name "*.changes" -print -quit)"
+
 # Automatically do comparisons to previous build if exists
 if [ -d "previous" ]
 then
@@ -140,17 +143,17 @@ then
   log_info "Create diffoscope report comparing to previous build"
   # Find the previous changes file and ensure only one file is returned
   PREVIOUS_CHANGES_FILE="$(find previous/ -maxdepth 1 -name "*.changes" -print -quit)"
-  if [ -n "$PREVIOUS_CHANGES_FILE" ]
+  if [ -n "$PREVIOUS_CHANGES_FILE" ] && [ -n "$CURRENT_CHANGES_FILE" ]
   then
     # Force diffoscope to terminate after 2 minutes. If diffoscope takes longer
     # than that, the output is probably massive and unreadable. Diffoscope is more
     # useful for hunting small changes which might be hard to find with other
     # tools.
     diffoscope --html=diffoscope.previous.html --timeout=$((60*2)) \
-      "$PREVIOUS_CHANGES_FILE" ./*.changes || true
+      "$PREVIOUS_CHANGES_FILE" "$CURRENT_CHANGES_FILE" || true
     # Exit status is zero only if inputs are identical, so ignore exit code
   else
-    log_warn "No previous .changes file found, skipping diffoscope comparison"
+    log_warn "No previous or current .changes file found, skipping diffoscope comparison"
   fi
 fi
 
@@ -173,17 +176,17 @@ then
   log_info "Create diffoscope report comparing to last tagged build"
   # Find the last-tagged changes file and ensure only one file is returned
   LAST_TAGGED_CHANGES_FILE="$(find last-tagged/ -maxdepth 1 -name "*.changes" -print -quit)"
-  if [ -n "$LAST_TAGGED_CHANGES_FILE" ]
+  if [ -n "$LAST_TAGGED_CHANGES_FILE" ] && [ -n "$CURRENT_CHANGES_FILE" ]
   then
     # Force diffoscope to terminate after 2 minutes. If diffoscope takes longer
     # than that, the output is probably massive and unreadable. Diffoscope is more
     # useful for hunting small changes which might be hard to find with other
     # tools.
     diffoscope --html=diffoscope.last-tagged.html --timeout=$((60*2)) \
-      "$LAST_TAGGED_CHANGES_FILE" ./*.changes || true
+      "$LAST_TAGGED_CHANGES_FILE" "$CURRENT_CHANGES_FILE" || true
     # Exit status is zero only if inputs are identical, so ignore exit code
   else
-    log_warn "No last-tagged .changes file found, skipping diffoscope comparison"
+    log_warn "No last-tagged or current .changes file found, skipping diffoscope comparison"
   fi
 fi
 
