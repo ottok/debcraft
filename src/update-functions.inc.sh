@@ -10,9 +10,15 @@
 # latest tag and commit contents to know if they actually should be rolled back
 # or not
 function revert_import() {
+  local -a TAGS_TO_DELETE
+
   log_info "Attempting to revert the changes done by 'debcraft update'"
   log_command git checkout "$UPSTREAM_BRANCH" \
-  && log_command git tag -d "$(git tag --points-at)" \
+  && mapfile -t TAGS_TO_DELETE < <(git tag --points-at) \
+  && if [ "${#TAGS_TO_DELETE[@]}" -gt 0 ]
+  then
+    log_command git tag -d "${TAGS_TO_DELETE[@]}"
+  fi \
   && log_command git reset --hard "$UPSTREAM_BRANCH_COMMIT_ID_BEFORE"
 
   if [ "$PRISTINE_TAR" = "True" ]
