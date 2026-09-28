@@ -46,10 +46,14 @@ blhc --debian --all --color /tmp/build_nocolor.log | sort | tee -a "blhc.log" ||
 # steps that run later can compare them, and also meld can compare them
 for x in *.buildinfo
 do
+  # Skip if nothing matched and the variable is just the literal pattern, as it
+  # would create a dangling symlink
+  [ -e "$x" ] || continue
   ln -sf "$x" buildinfo.log
 done
 for x in *.changes
 do
+  [ -e "$x" ] || continue
   ln -sf "$x" changes.log
 done
 
@@ -121,7 +125,10 @@ done
 # Crude but fast and simple way to clean away ANSI color codes from logs
 # @TODO: As 'less -K' and other tools support reading colored logs, we could
 # consider keeping around colored logs in addition to plain logs for some files
-sed -e 's/\x1b\[[0-9;]*[mK]//g' -i ./*.log
+if [ -n "$(find . -maxdepth 1 -name '*.log' -print -quit)" ]
+then
+  sed -e 's/\x1b\[[0-9;]*[mK]//g' -i ./*.log
+fi
 
 # Find the current changes file and ensure only one file is returned
 CURRENT_CHANGES_FILE="$(find . -maxdepth 1 -name "*.changes" -print -quit)"
