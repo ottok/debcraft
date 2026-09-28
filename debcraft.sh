@@ -391,11 +391,11 @@ source "$DEBCRAFT_LIB_DIR/config-general.inc.sh"
 # least one line
 # Hack: Listing images is very slow on Podman, so branch off two different tests
 # shellcheck disable=2235 # two subshells necessary in this case
-if ([ "$CONTAINER_TYPE" == 'podman' ] && \
-    ! grep --quiet debcraft ~/.local/share/containers/storage/overlay-images/images.json 2>/dev/null) \
-   || \
-   ([ "$CONTAINER_TYPE" == 'docker' ] && \
-   [ "$($CONTAINER_CMD images 'debcraft*' | wc -l)" -eq 1 ])
+if [ "$DEBCRAFT_USES_CONTAINER" == "true" ] && \
+   { ([ "$CONTAINER_TYPE" == 'podman' ] && \
+       ! grep --quiet debcraft ~/.local/share/containers/storage/overlay-images/images.json 2>/dev/null) || \
+     ([ "$CONTAINER_TYPE" == 'docker' ] && \
+      [ "$($CONTAINER_CMD images 'debcraft*' | wc -l)" -eq 1 ]); }
 then
   log_warn "No previous Debcraft container was found and thus the first run of"
   log_warn "this tool is expected to be slow as the container base layer needs"
@@ -518,7 +518,7 @@ reset_if_source_repository_and_option_clean
 source "$DEBCRAFT_LIB_DIR/config-package.inc.sh"
 
 # If the action needs to run in a container, automatically create it
-if [ "$ACTION" != "update" ] && [ "$ACTION" != "logs" ]
+if [ "$DEBCRAFT_USES_CONTAINER" == "true" ]
 then
   # shellcheck source=src/container.inc.sh
   source "$DEBCRAFT_LIB_DIR/container.inc.sh"

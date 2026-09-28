@@ -163,9 +163,9 @@ export BUILD_DIR
 export RELEASE_DIR
 export CACHE_DIR
 
-# Containers are not used to run 'logs', so don't emit info about containers
-# while executing that action
-if [ "$ACTION" != "logs" ]
+# Containers are not used to run 'logs' or 'update', so don't emit info about
+# containers while executing those actions
+if [ "$DEBCRAFT_USES_CONTAINER" == "true" ]
 then
   log_info "Use '$CONTAINER_CMD' container image '$CONTAINER' for package '$PACKAGE'"
 fi
