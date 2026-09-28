@@ -155,6 +155,18 @@ fi
 # applied by the 'prune' implementation itself, as this is its only option.
 PRUNE_AGE_DAYS=""
 
+# Stop if an option that takes a value is not followed by one, which is the case
+# when it is the last argument or directly followed by another option, as e.g.
+# 'debcraft build --distribution --copy' would otherwise use '--copy' as the
+# distribution
+function require_option_value() {
+  if [ -z "$2" ] || [[ "$2" == --* ]]
+  then
+    log_error "Parameter $1 requires a value"
+    exit 1
+  fi
+}
+
 while :
 do
   log_debug "Parse option/argument: $1"
@@ -172,16 +184,19 @@ do
       ;;
     --distribution)
       # The value is the next argument, e.g. '--distribution bookworm'
+      require_option_value "$1" "$2"
       export DISTRIBUTION="$2"
       log_debug "Using DISTRIBUTION=$2"
       shift 2
       ;;
     --container-command)
+      require_option_value "$1" "$2"
       export CONTAINER_CMD="$2"
       log_debug "Using CONTAINER_CMD=$2"
       shift 2
       ;;
     --host-architecture)
+      require_option_value "$1" "$2"
       export HOST_ARCH="$2"
       shift 2
       ;;
@@ -206,18 +221,22 @@ do
       shift
       ;;
     --extra-repository)
+      require_option_value "$1" "$2"
       export DEBCRAFT_EXTRA_REPOSITORY="$2"
       shift 2
       ;;
     --release-to)
+      require_option_value "$1" "$2"
       export DEBCRAFT_RELEASE_TO="$2"
       shift 2
       ;;
     --yes)
+      YES_OPTION_GIVEN="true"
       export DEBCRAFT_YES="true"
       shift
       ;;
     --config)
+      require_option_value "$1" "$2"
       log_debug "Using CONFIG=$2"
       export CONFIG="$2"
       shift 2
@@ -291,6 +310,16 @@ fi
 if [ -n "$WITH_BINARIES" ] && [ "$ACTION" != "release" ]
 then
   log_error "Parameter --with-binaries can only be used with action 'release'"
+  echo
+  display_help
+  exit 1
+fi
+
+# Check only the command-line option, as DEBCRAFT_YES may also be set
+# permanently in the environment, where it applies whenever relevant
+if [ -n "$YES_OPTION_GIVEN" ] && [ "$ACTION" != "release" ] && [ "$ACTION" != "prune" ]
+then
+  log_error "Parameter --yes is only used with actions 'release' and 'prune'"
   echo
   display_help
   exit 1
