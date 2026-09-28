@@ -19,6 +19,10 @@ Architecture: all
 Depends:
  podman | docker.io,
  sensible-utils,
+Recommends:
+ curl,
+ git-buildpackage,
+ jq,
 Suggests:
  libnotify-bin,
  pulseaudio-utils,

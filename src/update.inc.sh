@@ -210,7 +210,17 @@ SALSA_PROJECT_API_NAME="${VCS_GIT#https://salsa.debian.org/}"
 SALSA_PROJECT_API_NAME="${SALSA_PROJECT_API_NAME%.git}"
 SALSA_PROJECT_API_NAME="${SALSA_PROJECT_API_NAME//\//%2F}"
 
-OPEN_MRS="$(curl -sL "https://salsa.debian.org/api/v4/projects/$SALSA_PROJECT_API_NAME/merge_requests?state=opened" | jq -r '.[] | "\t\u001b]8;;\(.web_url)\u001b\\MR!\(.iid)\t\(.title)\u001b]8;;\u001b\\"')"
+# Looking up open Merge Requests is a convenience, so it requires 'curl' and
+# 'jq' which are not hard dependencies of debcraft. Without them, or if the
+# host is offline, skip the lookup instead of aborting the entire update.
+if command -v curl > /dev/null && command -v jq > /dev/null
+then
+  # Intentional: a failed request must simply result in no Merge Requests shown
+  OPEN_MRS="$(curl -sL --max-time 10 "https://salsa.debian.org/api/v4/projects/$SALSA_PROJECT_API_NAME/merge_requests?state=opened" | jq -r '.[] | "\t\u001b]8;;\(.web_url)\u001b\\MR!\(.iid)\t\(.title)\u001b]8;;\u001b\\"')" || OPEN_MRS=""
+else
+  log_debug "'curl' and/or 'jq' not available, skipping open Merge Request lookup"
+  OPEN_MRS=""
+fi
 
 if [ -n "$OPEN_MRS" ]
 then
