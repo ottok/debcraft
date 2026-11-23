@@ -150,6 +150,11 @@ RUN echo "Package: *" >> /etc/apt/preferences.d/99experimental-force && \
     echo "Pin: release a=unstable" >> /etc/apt/preferences.d/99experimental-force && \
     echo "Pin-Priority: 999" >> /etc/apt/preferences.d/99experimental-force
 
+# Declare the build profiles only here, right before they are used, as changing
+# the value of a build argument invalidates the cache of all the steps that
+# follow its declaration
+ARG DEB_BUILD_PROFILES
+
 # Install dependencies
 COPY control /debcraft-control/debian/control
 
@@ -161,15 +166,33 @@ COPY control /debcraft-control/debian/control
 # downloader container as it strips the line above from this file. Without this
 # guard apt aborts with "Unsupported file /debcraft-control given on commandline",
 # as apt only accepts a directory that really contains a debian/control file.
+#
+# DEB_BUILD_PROFILES is space-separated, while apt expects a comma-separated
+# list, so normalize it before passing it on. Use the APT::Build-Profiles
+# configuration item instead of --build-profiles, as older apt versions in
+# supported distributions do not have the command-line option. The cross-build
+# defaults match those used by debcraft-builder.sh so that the dependencies
+# installed here and the actual build agree.
 RUN [ -z "$HOST_ARCH" ] || dpkg --add-architecture "$HOST_ARCH"; \
     apt-get update -q && \
     if [ -f /debcraft-control/debian/control ]; then \
-        if ! apt-get build-dep --dry-run ${HOST_ARCH:+--host-architecture $HOST_ARCH} -y --no-install-recommends /debcraft-control > /tmp/build-dep-dry-run.log 2>&1; then \
+        profiles="$(printf '%s' "${DEB_BUILD_PROFILES:-}" | tr -s '[:space:]' ',')"; \
+        profiles="${profiles#,}"; \
+        profiles="${profiles%,}"; \
+        if [ -n "$HOST_ARCH" ] && \
+           [ "$HOST_ARCH" != "$(dpkg --print-architecture)" ] && \
+           [ -z "$profiles" ]; then \
+            profiles="cross,nocheck"; \
+        fi; \
+        set -- -y --no-install-recommends; \
+        [ -z "$HOST_ARCH" ] || set -- "$@" --host-architecture "$HOST_ARCH"; \
+        [ -z "$profiles" ] || set -- "$@" -o "APT::Build-Profiles=$profiles"; \
+        if ! apt-get build-dep --dry-run "$@" /debcraft-control > /tmp/build-dep-dry-run.log 2>&1; then \
             cat /tmp/build-dep-dry-run.log; \
             echo "ERROR: Build dependencies cannot be satisfied. See apt output above for specific missing packages."; \
             exit 1; \
         fi; \
-        apt-get build-dep ${HOST_ARCH:+--host-architecture $HOST_ARCH} -y --no-install-recommends /debcraft-control; \
+        apt-get build-dep "$@" /debcraft-control; \
     fi
 
 # Should be automatic and not needed at all, but run one more time just to be sure
