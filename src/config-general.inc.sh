@@ -66,10 +66,51 @@ then
   CONTAINER_CAN_HAVE_TTY=true
 fi
 
+# Environment variables to pass into the containers, in addition to all
+# exported DEB_* variables, such as DEB_BUILD_OPTIONS, DEB_BUILD_PROFILES,
+# DEB_BUILD_MAINT_OPTIONS, DEB_CFLAGS_APPEND and DEB_VENDOR, which are passed on
+# so that anything dpkg-buildpackage honors on the host is also honored in the
+# container. The names are listed on the host as Docker does not expand
+# wildcards in '--env', while Podman does.
+#
+# DEBCRAFT_FULL_BUILD is the only DEBCRAFT_* variable needed inside a container:
+# the builder and releaser scripts use it to decide whether to create a source
+# package. All other DEBCRAFT_* variables are used only on the host, or are
+# already applied when building the container image (DEBCRAFT_EXTRA_REPOSITORY),
+# and are therefore intentionally not listed here.
+#
+# DEBUG is set by 'debcraft --debug' and enables the debug output of the scripts
+# running inside the container.
+CONTAINER_ENV_VARS=(
+  DEBEMAIL
+  DEBFULLNAME
+  DEBCRAFT_FULL_BUILD
+  DEBUG
+)
+
+# Build the corresponding --env arguments for variables that are set. This is
+# called before each container run so that variables exported later, such as
+# DEBCRAFT_FULL_BUILD, are included as well.
+function add_container_env_args() {
+  local env_var
+  CONTAINER_ENV_ARGS=()
+  for env_var in "${CONTAINER_ENV_VARS[@]}"
+  do
+    if [ -n "${!env_var+set}" ]
+    then
+      CONTAINER_ENV_ARGS+=("--env=$env_var")
+    fi
+  done
+  while IFS= read -r env_var
+  do
+    CONTAINER_ENV_ARGS+=("--env=$env_var")
+  done < <(compgen -e DEB_)
+}
 
 # Explicit exports
 export CONTAINER_CMD
 export CONTAINER_TYPE
 export CONTAINER_RUN_ARGS
+export CONTAINER_ENV_ARGS
 export CONTAINER_CAN_HAVE_TTY
 export CONTAINER_SUPPORTS_OVERLAYS
