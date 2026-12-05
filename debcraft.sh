@@ -86,11 +86,19 @@ EOF
 
 # Canonicalize script name if it was run via symlink
 DEBCRAFT_CMD_PATH="$(readlink --canonicalize-existing --verbose "$0")"
-DEBCRAFT_LIB_DIR="$(dirname "$DEBCRAFT_CMD_PATH")/src"
+DEBCRAFT_BIN_DIR="$(dirname "$DEBCRAFT_CMD_PATH")"
+DEBCRAFT_BIN_PARENT="$(dirname "$DEBCRAFT_BIN_DIR")"
 
-# Assume system installation directory if not running from source directory
-if [ ! -r "$DEBCRAFT_LIB_DIR/container/output.inc.sh" ]
+if [ "$(basename "$DEBCRAFT_BIN_DIR")" == "bin" ] \
+&& [ "$(basename "$DEBCRAFT_BIN_PARENT")" == "usr" ] \
+&& [ -r "$DEBCRAFT_BIN_PARENT/share/debcraft/container/output.inc.sh" ]
 then
+  DEBCRAFT_DESTDIR="$(dirname "$DEBCRAFT_BIN_PARENT")"
+  DEBCRAFT_LIB_DIR="$DEBCRAFT_DESTDIR/usr/share/debcraft"
+elif [ -r "$DEBCRAFT_BIN_DIR/src/container/output.inc.sh" ]
+then
+  DEBCRAFT_LIB_DIR="$DEBCRAFT_BIN_DIR/src"
+else
   DEBCRAFT_LIB_DIR="/usr/share/debcraft"
 fi
 
