@@ -38,8 +38,12 @@ prune_bytes() {
 
 # Print a number of bytes in a form a human can read at a glance
 # Usage: prune_human <bytes>
+#
+# Sizes are rounded to the nearest unit, not up as is the default, so that the
+# rows of the report add up to its total. The units are binary, so they are
+# shown as such, e.g. GiB, with '--to=iec-i'.
 prune_human() {
-  numfmt --to=iec --suffix=B "$1"
+  numfmt --to=iec-i --round=nearest --suffix=B "$1"
 }
 
 # Print how much disk space everything a find expression matches occupies
@@ -57,13 +61,13 @@ prune_size() {
 prune_report_row() {
   local size number unit
 
-  # Strip the unit off the size, longest match first so that the whole of a two
-  # letter unit goes and not only its last letter
+  # Split the size at the first letter, so that the number goes to one column
+  # and the whole unit, e.g. GiB with its lowercase 'i', to the other
   size=$(prune_human "$1")
   number="${size%%[A-Z]*}"
-  unit="${size##*[!A-Z]}"
+  unit="${size#"$number"}"
 
-  printf '  %6s %-2s  %s\n' "$number" "$unit" "$2"
+  printf '  %6s %-3s  %s\n' "$number" "$unit" "$2"
 }
 
 # Report how much disk space Debcraft occupies, so that the sections below can
