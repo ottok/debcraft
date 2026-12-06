@@ -3,37 +3,52 @@
 log_info "Starting interactive autopkgtest run in container for source package at $PWD"
 log_info "If the test fails, investigate it and end session by typing 'exit' or press Ctrl+D."
 
-SHELL_DIR="$(mktemp -d)"
+# Use the most recent build that still has its .deb files. A build directory
+# keeps its .buildinfo after 'debcraft prune' deleted its .deb files, and
+# without packages autopkgtest has nothing to test.
+PREVIOUS_BUILD_DIR=""
+for dir in "${PREVIOUS_SUCCESSFUL_BUILD_DIRS[@]}"
+do
+  if [ -n "$(find "$dir" -maxdepth 1 -name '*.deb' -print -quit 2>/dev/null)" ]
+  then
+    PREVIOUS_BUILD_DIR="$dir"
+    break
+  fi
+done
 
-# Ensure directories exist before they are mounted
-mkdir --parents "$CACHE_DIR" "$BUILD_DIR/source"
-
-if [ -n "${PREVIOUS_SUCCESSFUL_BUILD_DIRS[0]}" ]
+if [ -n "$PREVIOUS_BUILD_DIR" ]
 then
-  log_info "Previous build was in ${PREVIOUS_SUCCESSFUL_BUILD_DIRS[0]}"
+  log_info "Previous build was in $PREVIOUS_BUILD_DIR"
 
   # Warn if binaries are older than latest git commit
-  if [ -d "${PREVIOUS_SUCCESSFUL_BUILD_DIRS[0]}" ] && [ -n "$(find "${PREVIOUS_SUCCESSFUL_BUILD_DIRS[0]}" -maxdepth 1 -name '*.deb' -print -quit 2>/dev/null)" ]
-  then
-    latest_commit_time=$(git log -1 --format=%ct 2>/dev/null)
-    newest_deb_time=$(find "${PREVIOUS_SUCCESSFUL_BUILD_DIRS[0]}" -name '*.deb' -printf '%T@\n' 2>/dev/null | sort -rn | head -1 | cut -d. -f1)
+  latest_commit_time=$(git log -1 --format=%ct 2>/dev/null)
+  newest_deb_time=$(find "$PREVIOUS_BUILD_DIR" -name '*.deb' -printf '%T@\n' 2>/dev/null | sort -rn | head -1 | cut -d. -f1)
 
-    if [ -n "$latest_commit_time" ] && [ -n "$newest_deb_time" ] && [ "$latest_commit_time" -gt "$newest_deb_time" ]
-    then
-      log_warn "Latest git commit is newer than built binaries"
-      log_warn "Binaries built: $(date -d @"$newest_deb_time" '+%Y-%m-%d %H:%M:%S')"
-      log_warn "Latest commit:  $(date -d @"$latest_commit_time" '+%Y-%m-%d %H:%M:%S')"
-      log_warn "Run 'debcraft build' to test current code"
-      echo
-      read -r -p "Press Ctrl+C to abort, or press enter to proceed with test"
-    fi
+  if [ -n "$latest_commit_time" ] && [ -n "$newest_deb_time" ] && [ "$latest_commit_time" -gt "$newest_deb_time" ]
+  then
+    log_warn "Latest git commit is newer than built binaries"
+    log_warn "Binaries built: $(date -d @"$newest_deb_time" '+%Y-%m-%d %H:%M:%S')"
+    log_warn "Latest commit:  $(date -d @"$latest_commit_time" '+%Y-%m-%d %H:%M:%S')"
+    log_warn "Run 'debcraft build' to test current code"
+    echo
+    read -r -p "Press Ctrl+C to abort, or press enter to proceed with test"
   fi
 
-  EXTRA_CONTAINER_MOUNTS=" --volume=${PREVIOUS_SUCCESSFUL_BUILD_DIRS[0]}:/debcraft/previous-build $EXTRA_CONTAINER_MOUNTS"
+  EXTRA_CONTAINER_MOUNTS=" --volume=$PREVIOUS_BUILD_DIR:/debcraft/previous-build $EXTRA_CONTAINER_MOUNTS"
+elif [ -n "${PREVIOUS_SUCCESSFUL_BUILD_DIRS[0]}" ]
+then
+  log_error "No .deb files in previous builds, perhaps pruned. Run 'debcraft build' first."
+  exit 1
 else
   log_error "No previous build found. Running autopkgtest requires packages to exist first."
   exit 1
 fi
+
+# Create the temporary directory only after the checks above that may exit
+SHELL_DIR="$(mktemp -d)"
+
+# Ensure directories exist before they are mounted
+mkdir --parents "$CACHE_DIR" "$BUILD_DIR/source"
 
 # Note use of RELEASE directory, *not* BUILD
 if [ -n "${PREVIOUS_SUCCESSFUL_RELEASE_DIRS[0]}" ]
@@ -73,7 +88,7 @@ $CONTAINER_CMD run \
 # turn it off now and in a way that does not print extra `++` prefixed lines
 { set +x; } 2>/dev/null
 
-log_info "Test output saved to ${PREVIOUS_SUCCESSFUL_BUILD_DIRS[0]}/test.log"
+log_info "Test output saved to $PREVIOUS_BUILD_DIR/test.log"
 
 # If the container returned an error code, stop here after cleanup completed
 if [ -n "$FAILURE" ]

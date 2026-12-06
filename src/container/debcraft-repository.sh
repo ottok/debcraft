@@ -12,7 +12,9 @@ set -o pipefail
 # shellcheck source=src/container/output.inc.sh
 source "/output.inc.sh"
 
-if [ -d /debcraft/previous-build ]
+# Check for packages and not just the directory, as 'debcraft prune' deletes the
+# .deb files but keeps the build directory
+if compgen -G "/debcraft/previous-build/*.deb" > /dev/null
 then
   log_info "Create local apt repository for testing newly built packages"
 
@@ -30,5 +32,5 @@ then
   # Run in the background to not block shell prompt
   apt-get update -qq
 else
-  log_info "No previous build found, skip creating local apt repository"
+  log_info "No previous build with .deb files found, skip creating local apt repository"
 fi
