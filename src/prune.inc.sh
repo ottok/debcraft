@@ -237,11 +237,13 @@ then
   # Artifacts of successful builds and releases. The two are pruned together, as
   # they are the same artifacts of the same builds, only placed in a directory
   # of a different name, and the logs and .buildinfo files next to them are kept
-  # either way
+  # either way. Age is checked with ctime, not mtime, as a downloaded or copied
+  # .orig.tar.* may keep an old upstream mtime, while ctime is always set when
+  # the file is created here and can only ever make a file look newer
   prune_section "Old build and release artifacts (.deb, .orig.tar.*, .debian.tar.xz)" \
     "$BUILD_DIRS_PATH" -maxdepth 2 \
     \( -path "*/debcraft-build-*/*" -o -path "*/debcraft-release-*/*" \) \
-    "${PRUNE_ARTIFACTS[@]}" -mtime +"${PRUNE_AGE_DAYS}"
+    "${PRUNE_ARTIFACTS[@]}" -ctime +"${PRUNE_AGE_DAYS}"
 
   # Build contexts of container images that were built for a build or a release
   prune_section "Old container build context directories" \
