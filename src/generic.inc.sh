@@ -53,13 +53,6 @@ function find_orig_tarball() {
   return 1
 }
 
-# Check if orig tarball already exists in parent directory
-# Usage: check_orig_tarball_exists <package> <version>
-# Returns: 0 if found, 1 if not found
-function check_orig_tarball_exists() {
-  find_orig_tarball "$1" "$2" > /dev/null
-}
-
 # Check if a pristine-tar branch is available locally or on the remote
 # Returns: 0 if found, 1 if not found
 function pristine_tar_branch_exists() {
