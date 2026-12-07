@@ -110,23 +110,10 @@ SOURCE_PACKAGE_NAME=$(head -n 1 debian/changelog | cut -d ' ' -f 1)
 # Used in revert_import() and commands below
 DEBIAN_BRANCH="$(gbp config import-orig.debian-branch)"
 log_debug_var DEBIAN_BRANCH
-DEBIAN_BRANCH_COMMIT_ID_BEFORE="$(git rev-parse --short "$DEBIAN_BRANCH")"
-log_debug_var DEBIAN_BRANCH_COMMIT_ID_BEFORE
-
-# Used in revert_import()
 UPSTREAM_BRANCH="$(gbp config import-orig.upstream-branch)"
 log_debug_var UPSTREAM_BRANCH
-UPSTREAM_BRANCH_COMMIT_ID_BEFORE="$(git rev-parse --short "$UPSTREAM_BRANCH")"
-log_debug_var UPSTREAM_BRANCH_COMMIT_ID_BEFORE
-
-# Used in revert_import()
 PRISTINE_TAR="$(gbp config import-orig.pristine-tar)"
 log_debug_var PRISTINE_TAR
-if [ "$PRISTINE_TAR" = "True" ]
-then
-  PRISTINE_TAR_COMMIT_ID_BEFORE="$(git rev-parse --short pristine-tar)"
-  log_debug_var PRISTINE_TAR_COMMIT_ID_BEFORE
-fi
 
 log_info "Ensuring local git checkout is up-to-date with git remote '$VCS_GIT'"
 
@@ -143,6 +130,7 @@ then
   exit 1
 fi
 git remote remove vcs-git
+
 # @TODO: If git-buildpackage adds support for fetching with URL, the above could
 # be replaced with simply:
 #   gbp pull --track-missing "$VCS_GIT"
@@ -151,6 +139,35 @@ git remote remove vcs-git
 # that would make sure sure that local git is neither behind _nor_ ahead the
 # canonical packaging git repository, and offer to automatically reset local
 # branches to match remote if diverged.
+
+# Validate that the branches git-buildpackage is configured to use exist. This
+# is done only after 'gbp pull --track-missing' as it creates local branches
+# for any that exist only on the remote.
+GBP_BRANCHES=("$DEBIAN_BRANCH" "$UPSTREAM_BRANCH")
+[ "$PRISTINE_TAR" = "True" ] && GBP_BRANCHES+=(pristine-tar)
+for branch in "${GBP_BRANCHES[@]}"
+do
+  if ! git rev-parse --quiet --verify "refs/heads/$branch" > /dev/null
+  then
+    log_error "Unable to proceed as git branch '$branch' configured in" \
+              "debian/gbp.conf (or git-buildpackage defaults) does not exist" \
+              "locally nor on the remote '$VCS_GIT'. Update debian/gbp.conf to" \
+              "match the actual branch names. Current branches are:"
+    git branch --all --list
+    exit 1
+  fi
+done
+
+# Used in revert_import() to roll back to the state after 'gbp pull'
+DEBIAN_BRANCH_COMMIT_ID_BEFORE="$(git rev-parse --short "$DEBIAN_BRANCH")"
+log_debug_var DEBIAN_BRANCH_COMMIT_ID_BEFORE
+UPSTREAM_BRANCH_COMMIT_ID_BEFORE="$(git rev-parse --short "$UPSTREAM_BRANCH")"
+log_debug_var UPSTREAM_BRANCH_COMMIT_ID_BEFORE
+if [ "$PRISTINE_TAR" = "True" ]
+then
+  PRISTINE_TAR_COMMIT_ID_BEFORE="$(git rev-parse --short pristine-tar)"
+  log_debug_var PRISTINE_TAR_COMMIT_ID_BEFORE
+fi
 
 # @TODO: To be able to submit MR the package must be on Salsa, but pushing could
 # also be done from a fork
