@@ -174,6 +174,8 @@ fi
 # @TODO: To be able to submit MR the package must be on Salsa, but pushing could
 # also be done from a fork
 
+import_missing_debian_uploads
+
 # Remove Salsa URL and .git extension, and urlencode slash with '%2F' to get the Salsa project name
 SALSA_PROJECT_API_NAME="${VCS_GIT#https://salsa.debian.org/}"
 SALSA_PROJECT_API_NAME="${SALSA_PROJECT_API_NAME%.git}"
@@ -192,17 +194,6 @@ fi
 
 # Resume running animation after prompt
 title_running "$ACTION $PACKAGE"
-
-# @TODO: Debsnap is too verbose, write something custom and light-weight that
-# ensures git history includes the latest versions uploaded to Debian
-#
-# PREVIOUS_VERSION=$(dpkg-parsechangelog --count 2 --offset 1 --show-field Version)
-#
-# log_info "Ensure git repository head matches what as most recently uploaded to Debian"
-#
-# DEBSNAP_DIR="$(mktemp -d)"
-# (cd "$DEBSNAP_DIR"; debsnap --first "$PREVIOUS_VERSION" "$SOURCE_PACKAGE_NAME")
-# gbp import-dscs "$DEBSNAP_DIR"/*/*.dsc
 
 # Update watch file format to uscan v5 if it hasn't been done yet, and if doing
 # a new release into Debian unstable
