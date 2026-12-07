@@ -174,6 +174,8 @@ fi
 # @TODO: To be able to submit MR the package must be on Salsa, but pushing could
 # also be done from a fork
 
+import_missing_debian_uploads
+
 # Remove Salsa URL and .git extension, and urlencode slash with '%2F' to get the Salsa project name
 SALSA_PROJECT_API_NAME="${VCS_GIT#https://salsa.debian.org/}"
 SALSA_PROJECT_API_NAME="${SALSA_PROJECT_API_NAME%.git}"
@@ -192,17 +194,6 @@ fi
 
 # Resume running animation after prompt
 title_running "$ACTION $PACKAGE"
-
-# @TODO: Debsnap is too verbose, write something custom and light-weight that
-# ensures git history includes the latest versions uploaded to Debian
-#
-# PREVIOUS_VERSION=$(dpkg-parsechangelog --count 2 --offset 1 --show-field Version)
-#
-# log_info "Ensure git repository head matches what as most recently uploaded to Debian"
-#
-# DEBSNAP_DIR="$(mktemp -d)"
-# (cd "$DEBSNAP_DIR"; debsnap --first "$PREVIOUS_VERSION" "$SOURCE_PACKAGE_NAME")
-# gbp import-dscs "$DEBSNAP_DIR"/*/*.dsc
 
 # Update watch file format to uscan v5 if it hasn't been done yet, and if doing
 # a new release into Debian unstable
@@ -254,7 +245,18 @@ log_command_cap_output git fetch upstreamvcs --tags --verbose
 # after fetching tags would be to run `git verify-tag`
 
 log_info "Run 'gbp import-orig --uscan' to import new upstream version (if found)"
-log_command gbp import-orig --uscan --no-interactive --postimport="dch -v %(version)s 'New upstream release'"
+IMPORT_ORIG_EXIT_CODE=0
+echo "++ gbp import-orig --uscan --no-interactive --postimport=dch -v %(version)s 'New upstream release'"
+gbp import-orig --uscan --no-interactive --postimport="dch -v %(version)s 'New upstream release'" || IMPORT_ORIG_EXIT_CODE=$?
+if [ "$IMPORT_ORIG_EXIT_CODE" -eq 4 ]
+then
+  log_info "Upstream is already up to date, no further update is needed"
+  exit 0
+elif [ "$IMPORT_ORIG_EXIT_CODE" -ne 0 ]
+then
+  log_error "Command returned exit code: $IMPORT_ORIG_EXIT_CODE"
+  exit "$IMPORT_ORIG_EXIT_CODE"
+fi
 
 # @TODO: Note that if upstream was already imported to the git repository, but
 # `debcraft update` is run on some other branch, `uscan` won't find anything and
