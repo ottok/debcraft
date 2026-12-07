@@ -59,13 +59,15 @@ if [ -z "$VCS_GIT_ORIGIN_NAME" ]
 then
   # Try again with the SSH URL variant
   VCS_GIT_SSH="${VCS_GIT/https:\/\/salsa.debian.org\//git@salsa.debian.org:}"
-  VCS_GIT_ORIGIN_NAME="$(git remote --verbose | grep --max-count=1 -F "$VCS_GIT_SSH" | cut -f 1)"
+  VCS_GIT_ORIGIN_NAME="$(git remote --verbose | grep --max-count=1 -F "$VCS_GIT_SSH" | cut -f 1)" || true
 fi
 
 if [ -z "$VCS_GIT_ORIGIN_NAME" ]
 then
   log_error "Unable to find a git origin that points to the packaging on" \
-            "Salsa, Debian's GitLab instance"
+            "Salsa, Debian's GitLab instance, at the Vcs-Git URL" \
+            "'$VCS_GIT' in debian/control. Current git remotes are:"
+  git remote --verbose
   exit 1
 fi
 
