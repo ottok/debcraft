@@ -1,5 +1,11 @@
 #!/bin/bash
 
+# NOTE: Unlike most Debcraft commands, 'debcraft update' runs directly on the
+# host and NOT inside a container, as it needs to operate on the user's own git
+# repository, remotes, credentials and editor. As it relies on git-buildpackage
+# and other Debian tooling, it only works on Debian or a Debian derivative such
+# as Ubuntu with git-buildpackage installed, which is checked for below.
+
 # stop on any unhandled error
 set -e
 
@@ -40,10 +46,12 @@ function gbp_config() {
   fi
 }
 
-if ! command -V gbp > /dev/null
+if ! command -V gbp > /dev/null 2>&1
 then
-  log_error "This command only works on a system with 'git-buildpackage' installed"
-  exit
+  log_error "The command 'debcraft update' runs outside the container and can" \
+            "only be used on Debian or a Debian derivative such as Ubuntu with" \
+            "'git-buildpackage' installed"
+  exit 1
 fi
 
 log_info "Checking this Debian source package and git repository is compatible with automatic updates"
