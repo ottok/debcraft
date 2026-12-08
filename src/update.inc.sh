@@ -237,9 +237,27 @@ fi
 
 log_info "Fetching upstream git tags from $(git remote get-url upstreamvcs) to" \
          "see if there are new release tags"
+# Use `--tags` to fetch all tags, as by default git only fetches the tags that
+# point to commits on the fetched branches, which would miss releases tagged on
+# a branch that is not tracked. However, `--tags` would also override any
+# `tagOpt` and tag fetch refspecs the user configured for the remote to limit
+# which tags get fetched, so don't use it if there is such configuration.
+#
+# @TODO: Decide if fetching all tags by default is the right trade-off, as it
+# also brings in the tags unrelated to releases that many upstreams have. An
+# alternative could be to fetch only the tags that match the upstream release
+# tag format (e.g. 'upstream-vcs-tag' in debian/gbp.conf), or to drop `--tags`
+# completely and rely on git following the tags of the fetched branches.
+UPSTREAMVCS_FETCH_ARGS=(--tags)
+if [ -n "$(git config --get remote.upstreamvcs.tagOpt)" ] ||
+   git config --get-all remote.upstreamvcs.fetch | grep --quiet 'refs/tags/'
+then
+  log_debug "Remote upstreamvcs has custom tag fetch settings, not using '--tags'"
+  UPSTREAMVCS_FETCH_ARGS=()
+fi
 # Use `--verbose` so there is always some output, capture stderr as `--verbose`
 # seems to use it, and `tail` to avoid too much output
-log_command_cap_output git fetch upstreamvcs --tags --verbose
+log_command_cap_output git fetch upstreamvcs "${UPSTREAMVCS_FETCH_ARGS[@]}" --verbose
 
 # @TODO: If Debian packaging stored upstream OpenPGP or SSH keys, the next step
 # after fetching tags would be to run `git verify-tag`
