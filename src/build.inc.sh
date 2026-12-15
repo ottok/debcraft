@@ -139,7 +139,7 @@ else
     CONTAINER_RUN_ARGS+=("--volume=${SOURCE_PATH}:/debcraft/source")
   fi
   "$CONTAINER_CMD" run \
-    --tty \
+    ${CONTAINER_CAN_HAVE_TTY:+--tty} \
     "${CONTAINER_RUN_ARGS[@]}" \
     "$CONTAINER" \
     /debcraft-builder.sh \
