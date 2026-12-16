@@ -155,6 +155,10 @@ fi
 # applied by the 'prune' implementation itself, as this is its only option.
 PRUNE_AGE_DAYS=""
 
+# Track command-line use separately from DEBCRAFT_YES, which may come from the
+# environment, and do not inherit this internal parser state.
+YES_OPTION_GIVEN=""
+
 # Stop if an option that takes a value is not followed by one, which is the case
 # when it is the last argument or directly followed by another option, as e.g.
 # 'debcraft build --distribution --copy' would otherwise use '--copy' as the
@@ -441,7 +445,7 @@ elif [ -d "$TARGET" ]
 then
   # If an argument was given, and it is a directory, use TARGET as-is
   :
-elif [ ! -d "$TARGET" ] && [[ "build improve update" =~ $ACTION ]]
+elif [ ! -d "$TARGET" ] && [[ "build improve" =~ $ACTION ]]
 then
   # If the argument exists, but didn't point to a valid path, try to use the
   # argument to download the package
