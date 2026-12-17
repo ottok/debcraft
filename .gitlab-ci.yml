@@ -26,6 +26,31 @@ test-static:
     variables:
       - $CI_COMMIT_TAG != null
 
+test-update:
+  stage: test
+  image: debian:sid-slim
+  before_script:
+    # Avoid the warnings about "debconf: unable to initialize frontend: Dialog"
+    - echo 'debconf debconf/frontend select Noninteractive' | debconf-set-selections
+    - apt-get update -q
+    - |
+      apt-get -qq install --no-install-recommends --yes \
+        ca-certificates \
+        curl \
+        devscripts \
+        git \
+        git-buildpackage \
+        gnupg \
+        jq \
+        make \
+        pristine-tar
+  script:
+    - make test-regression test-update
+  # Don't run this job if only a git tag was pushed
+  except:
+    variables:
+      - $CI_COMMIT_TAG != null
+
 test-debcraft:
   stage: test
   image: debian:sid-slim

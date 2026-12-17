@@ -58,7 +58,17 @@ install-local:
 	ln --force --symbolic --verbose ${PWD}/debcraft.sh ~/.local/bin/debcraft
 	ln --force --symbolic --verbose ${PWD}/bash-completion/debcraft-completion.sh ~/.local/share/bash-completion/completions/debcraft
 
-test: test-static test-debcraft
+test: test-static test-regression test-update test-debcraft
+
+# Fast offline regression tests for helpers and command-line handling
+test-regression:
+	@echo "Running regression tests"
+	tests/debcraft-regression-tests.sh
+
+# Full host-side update test using a real Debian package and upstream release
+test-update:
+	@echo "Running Debcraft update tests"
+	tests/debcraft-update-tests.sh
 
 # All generic static tests that don't need Debcraft to actually run
 # @TODO: Evaluate using '-o all' to run extra validation (https://github.com/koalaman/shellcheck/wiki/Optional)
