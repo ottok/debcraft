@@ -67,6 +67,62 @@ function expect_option_error() {
   assert_contains "$output" "$expected"
 }
 
+# Run the source-only releaser with external commands and absolute includes
+# mocked. This exercises the real argument handling without requiring a
+# container or a complete package build.
+# shellcheck disable=SC2317,SC2329 # Mock functions are invoked by the sourced releaser
+function run_source_only_releaser() {
+  local test_dir="$1"
+  local gbp_args_log="$2"
+  (
+    cd "$test_dir/source"
+    DEBUG=""
+    export DEBIAN_VERSION="1.0-1"
+    export DEBCRAFT_FULL_BUILD=""
+    export DEB_BUILD_OPTIONS=""
+    GBP_ARGS_LOG="$gbp_args_log"
+
+    function dpkg-parsechangelog() {
+      case "${1:-}" in
+        --show-field=source) echo 'test-package' ;;
+        --show-field=version) echo '1.0-1' ;;
+        *) return 1 ;;
+      esac
+    }
+
+    function git() {
+      case "${1:-}" in
+        branch) return 0 ;;
+        show-ref) return 1 ;;
+        *) return 1 ;;
+      esac
+    }
+
+    function gbp() {
+      printf '%s\n' "$*" > "$GBP_ARGS_LOG"
+    }
+
+    function source() {
+      case "$1" in
+        /output.inc.sh)
+          builtin source "$DEBCRAFT_SRC_DIR/src/container/output.inc.sh"
+          ;;
+        /pristine-tar.inc.sh)
+          builtin source "$DEBCRAFT_SRC_DIR/src/container/pristine-tar.inc.sh"
+          ;;
+        /debcraft-analyzer.sh)
+          :
+          ;;
+        *)
+          return 1
+          ;;
+      esac
+    }
+
+    builtin source "$DEBCRAFT_SRC_DIR/src/container/debcraft-releaser.sh"
+  )
+}
+
 cd "$DEBCRAFT_SRC_DIR"
 DEBUG=""
 # shellcheck source=src/container/output.inc.sh
@@ -108,6 +164,30 @@ fi
 assert_contains "$YES_OUTPUT" "Parameter --distribution is not supported for action 'update'"
 assert_not_contains "$YES_OUTPUT" "Parameter --yes is only used"
 pass "Inherited YES_OPTION_GIVEN is not mistaken for an explicit --yes"
+
+RELEASER_TEST_ROOT="$TEST_TMPDIR/releaser"
+mkdir --parents "$RELEASER_TEST_ROOT/existing/source" "$RELEASER_TEST_ROOT/missing/source"
+touch "$RELEASER_TEST_ROOT/existing/test-package_1.0.orig.tar.gz"
+
+EXISTING_GBP_ARGS="$TEST_TMPDIR/releaser-existing-gbp-args.log"
+if ! run_source_only_releaser "$RELEASER_TEST_ROOT/existing" "$EXISTING_GBP_ARGS" \
+  > "$TEST_TMPDIR/releaser-existing.log" 2>&1
+then
+  cat "$TEST_TMPDIR/releaser-existing.log" >&2
+  fail "Source-only releaser test with an existing orig tarball failed"
+fi
+assert_contains "$EXISTING_GBP_ARGS" " --git-no-create-orig -S"
+
+MISSING_GBP_ARGS="$TEST_TMPDIR/releaser-missing-gbp-args.log"
+if ! run_source_only_releaser "$RELEASER_TEST_ROOT/missing" "$MISSING_GBP_ARGS" \
+  > "$TEST_TMPDIR/releaser-missing.log" 2>&1
+then
+  cat "$TEST_TMPDIR/releaser-missing.log" >&2
+  fail "Source-only releaser test without an existing orig tarball failed"
+fi
+assert_not_contains "$MISSING_GBP_ARGS" " --git-no-create-orig"
+assert_contains "$MISSING_GBP_ARGS" " -S"
+pass "Source-only releases reuse existing orig tarballs and retain -S"
 
 (
   # Emulate a host with no container commands at all. mkdir is a shell function

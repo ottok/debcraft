@@ -51,12 +51,14 @@ else
   DPKG_BUILDPACKAGE_ARGS="--diff-ignore --tar-ignore"
   # Use -S so all tools (dpkg-build, dpkg-source) see it as using --build=source
   # alone would not be enough
-  GBP_ARGS="-S"
+  set_gbp_args_for_orig_tarball
+  GBP_ARGS="${GBP_ARGS:+$GBP_ARGS }-S"
 fi
 
 # Passed to dpkg-source:
 #   --diff-ignore (-i, ignore default file types e.g. .git folder)
 #   --tar-ignore (-I, passing ignores to tar)
+# shellcheck disable=SC2086 # intentionally pass variable that can be multiple arguments
 gbp buildpackage --git-ignore-branch \
   --git-builder="dpkg-buildpackage --post-clean --no-sign $DPKG_BUILDPACKAGE_ARGS" \
   $GBP_ARGS | tee -a "../$BUILD_LOG"
