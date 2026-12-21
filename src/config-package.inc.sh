@@ -91,7 +91,7 @@ then
   # for example building a detached head, fall-back to using just commit id
   # Note: 'sed' always succeeds, also on empty input, so the fall-back must be
   # based on the 'git symbolic-ref' output and not on a '|| echo' chain
-  BRANCH_NAME="$(git -C "$PWD" symbolic-ref HEAD 2> /dev/null | sed 's|.*heads/||')"
+  BRANCH_NAME="$(git -C "$PWD" symbolic-ref HEAD 2> /dev/null | sed 's|.*heads/||' || true)"
   if [ -z "$BRANCH_NAME" ]
   then
     BRANCH_NAME="$COMMIT_ID"
