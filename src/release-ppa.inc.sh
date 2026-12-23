@@ -34,13 +34,12 @@ then
   exit 1
 fi
 
-# Show waiting indicator as PPA upload requires user confirmation
-title_waiting "$ACTION $PACKAGE (PPA upload)"
-
 if [ -n "$DEBCRAFT_YES" ]
 then
   log_info "Upload to PPA '$DEBCRAFT_PPA' release '$SERIES' (auto-confirmed via --yes)"
 else
+  # Show waiting indicator as PPA upload requires user confirmation
+  title_waiting "$ACTION $PACKAGE (PPA upload)"
   while true
   do
     read -r -p "Upload to PPA '$DEBCRAFT_PPA' release '$SERIES' [Y|n]?  " selection
@@ -60,6 +59,12 @@ else
     esac
   done
 fi
+
+# Resume running animation after prompt. Intentionally done here and not at the
+# end of this file: the title animation must not be restarted right before the
+# script exits, as a title subshell killed immediately after it was started may
+# still run the EXIT trap inherited from the main script
+title_running "$ACTION $PACKAGE"
 
 # Run backportpackage in the RELEASE_DIR
 cd "$RELEASE_DIR" > /dev/null || (log_error "Unable to change directory to $RELEASE_DIR"; exit 1)
@@ -115,9 +120,6 @@ rm -rf "$BPO_DIR"
 
 PPA_URL="launchpad.net/~${PPA_OWNER}/+archive/ubuntu/${PPA_NAME}/+builds?build_text=&build_state=all"
 log_info "Review build results at $(clickable_link "$PPA_URL")"
-
-# Resume running animation after PPA upload prompt
-title_running "$ACTION $PACKAGE"
 
 # Return to original directory where sources reside, and don't output anything
 cd - > /dev/null || exit 1
