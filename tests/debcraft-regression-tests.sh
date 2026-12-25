@@ -207,6 +207,98 @@ pass "Source-only releases reuse existing orig tarballs and retain -S"
 )
 pass "Update configuration does not require a container tool"
 
+# Run 'debcraft build' with a stub as the container tool that only records how
+# it was called. This tests the host side of a regular bind-mount build the way
+# non-interactive callers such as CI systems run it: without a terminal and on
+# a detached HEAD, which is what checking out a tag or a commit results in. The
+# container tests can't cover these, as they always build from a branch, and on
+# GitLab CI always use Docker-in-Docker, which takes a different code path.
+STUB_BUILD_ROOT="$TEST_TMPDIR/stub-build"
+STUB_CONTAINER_LOG="$STUB_BUILD_ROOT/container.log"
+STUB_RUN_LOG="$STUB_BUILD_ROOT/container-run.log"
+STUB_OUTPUT="$STUB_BUILD_ROOT/debcraft.log"
+mkdir --parents "$STUB_BUILD_ROOT/builds" "$STUB_BUILD_ROOT/home" \
+  "$STUB_BUILD_ROOT/package/debian"
+
+cat > "$STUB_BUILD_ROOT/podman" << 'EOF'
+#!/bin/bash
+printf '%s\n' "$*" >> "$STUB_CONTAINER_LOG"
+if [ "$1" == "--version" ]
+then
+  echo "podman version 5.4.2"
+fi
+EOF
+chmod +x "$STUB_BUILD_ROOT/podman"
+
+cat > "$STUB_BUILD_ROOT/package/debian/changelog" << 'EOF'
+test-package (1.0-1) unstable; urgency=medium
+
+  * Initial release.
+
+ -- Debcraft Test <debcraft@example.com>  Thu, 24 Dec 2026 00:00:00 +0000
+EOF
+cat > "$STUB_BUILD_ROOT/package/debian/control" << 'EOF'
+Source: test-package
+Maintainer: Debcraft Test <debcraft@example.com>
+Build-Depends: debhelper-compat (= 13)
+
+Package: test-package
+Architecture: all
+Description: Debcraft test package
+ Minimal package for testing how Debcraft runs containers.
+EOF
+
+git init --quiet "$STUB_BUILD_ROOT/package"
+git -C "$STUB_BUILD_ROOT/package" config user.name 'Debcraft Test'
+git -C "$STUB_BUILD_ROOT/package" config user.email 'debcraft@example.com'
+git -C "$STUB_BUILD_ROOT/package" config commit.gpgsign false
+git -C "$STUB_BUILD_ROOT/package" checkout --quiet -b debian/latest
+git -C "$STUB_BUILD_ROOT/package" add debian
+git -C "$STUB_BUILD_ROOT/package" commit --quiet -m 'Initial packaging'
+STUB_COMMIT_ID="$(git -C "$STUB_BUILD_ROOT/package" rev-parse --short HEAD)"
+
+# Run the given command in the test package with the stub as the container
+# tool, and extract how the stub was asked to run the build container. Unset CI
+# so that the terminal detection itself is tested and not just the CI check,
+# and DOCKER_HOST so that the regular bind-mount code path is used.
+function run_stub_build() {
+  local description="$1"
+  shift
+  true > "$STUB_CONTAINER_LOG"
+  if ! (
+    cd "$STUB_BUILD_ROOT/package"
+    env --unset=CI --unset=DOCKER_HOST \
+      HOME="$STUB_BUILD_ROOT/home" \
+      BUILD_DIRS_PATH="$STUB_BUILD_ROOT/builds" \
+      CONTAINER_CMD="$STUB_BUILD_ROOT/podman" \
+      STUB_CONTAINER_LOG="$STUB_CONTAINER_LOG" \
+      "$@"
+  ) < /dev/null > "$STUB_OUTPUT" 2>&1
+  then
+    cat "$STUB_OUTPUT" >&2
+    fail "$description failed"
+  fi
+  grep '^run ' "$STUB_CONTAINER_LOG" > "$STUB_RUN_LOG" || true
+  assert_contains "$STUB_RUN_LOG" "/debcraft-builder.sh"
+}
+
+run_stub_build "Build without a terminal" "$DEBCRAFT_CMD" build --skip-sources
+assert_contains "$STUB_OUTPUT" "for build ID"
+assert_contains "$STUB_OUTPUT" ".$STUB_COMMIT_ID+debian.latest'"
+assert_not_contains "$STUB_RUN_LOG" " --tty "
+pass "Build without a terminal does not request one for the container"
+
+# The command 'script' runs the build in a pseudo-terminal
+run_stub_build "Build in a terminal" script --quiet --return \
+  --command "$(printf '%q ' "$DEBCRAFT_CMD" build --skip-sources)" /dev/null
+assert_contains "$STUB_RUN_LOG" " --tty "
+pass "Build in a terminal requests one for the container"
+
+git -C "$STUB_BUILD_ROOT/package" checkout --quiet --detach
+run_stub_build "Build on a detached HEAD" "$DEBCRAFT_CMD" build --skip-sources
+assert_contains "$STUB_OUTPUT" ".$STUB_COMMIT_ID+$STUB_COMMIT_ID'"
+pass "Build on a detached HEAD falls back to the commit id as branch name"
+
 REVERT_REPO="$TEST_TMPDIR/revert"
 git init --quiet "$REVERT_REPO"
 cd "$REVERT_REPO"

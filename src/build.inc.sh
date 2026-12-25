@@ -87,7 +87,9 @@ then
 fi
 
 # Run build inside a container image with build dependencies defined in a Podmanfile
-# --tty needed for session to have colors automatically (but don't use it in CI!)
+# --tty needed for session to have colors automatically, but only when running
+#   in a terminal (see CONTAINER_CAN_HAVE_TTY), as requesting a terminal from a
+#   CI job, cron job or any other non-interactive caller makes the run fail
 # --interactive needed for Ctrl+C to cancel build and stop container (and not
 #   just exit tty), and also for CI to be able to pipe tar contents
 # --network=none to ensure build is hermetic and does not download anything

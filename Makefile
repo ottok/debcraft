@@ -76,6 +76,7 @@ test-update:
 test-static: test-depends
 	@echo "Running static tests"
 	if grep --exclude Makefile --exclude Containerfile -r -E '; do|; then' *; then echo "Unnecessary semicolon use found"; exit 1; fi
+	if grep -rn -e '--tty' src | grep -v -e 'CONTAINER_CAN_HAVE_TTY' -e ':[0-9]*:[[:space:]]*#'; then echo "Unconditional --tty found, see src/config-general.inc.sh"; exit 1; fi
 	codespell --interactive=0 --check-filenames --check-hidden --skip=.git \
 	  --ignore-words-list soler
 	shellcheck -x --shell=bash $(shell grep -Irnw -e '^#!.*/bash' | sort -u |cut -d ':' -f 1 | xargs)

@@ -86,12 +86,14 @@ then
     exit 1
   fi
 
-  # Strip branch paths and any slashes so version string is clean, and if there
-  # is no symbolic-ref at all ("fatal: ref HEAD is not a symbolic ref") when
-  # for example building a detached head, fall-back to using just commit id
-  # Note: 'sed' always succeeds, also on empty input, so the fall-back must be
-  # based on the 'git symbolic-ref' output and not on a '|| echo' chain
-  BRANCH_NAME="$(git -C "$PWD" symbolic-ref HEAD 2> /dev/null | sed 's|.*heads/||' || true)"
+  # Use the branch name, or if there is none because HEAD is detached, which is
+  # the case when building a tag or a specific commit and what most CI systems
+  # check out, fall back to using just the commit id.
+  # Note: This command prints nothing and still exits with zero on a detached
+  # HEAD. Don't replace it with one that fails in that case (e.g. 'git
+  # symbolic-ref HEAD'), as 'set -e' and 'pipefail' would then silently abort
+  # the whole run before the fall-back below is reached.
+  BRANCH_NAME="$(git -C "$PWD" branch --show-current)"
   if [ -z "$BRANCH_NAME" ]
   then
     BRANCH_NAME="$COMMIT_ID"

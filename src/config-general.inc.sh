@@ -78,10 +78,17 @@ then
   fi
 fi
 
-# Use [ -t 1 ] to check if stdout (file descriptor 1) is attached to a terminal
-# in order to later decide if `--tty` can be used when launching containers.
-# When running inside a CI system never try to attach a terminal.
-if [ -t 1 ] && [ -z "${CI:-}" ]
+# Check if both stdin (file descriptor 0) and stdout (file descriptor 1) are
+# attached to a terminal in order to later decide if `--tty` can be used when
+# launching containers. Without a terminal on stdin 'docker run --interactive
+# --tty' refuses to start with "the input device is not a TTY". When running
+# inside a CI system never try to attach a terminal.
+#
+# Every 'run' must use ${CONTAINER_CAN_HAVE_TTY:+--tty} and never a plain
+# '--tty', as otherwise Debcraft breaks when run by CI systems that do regular
+# bind-mount builds (e.g. Podman in GitHub Actions), cron jobs or scripts. This
+# is enforced by 'make test-static' and tests/debcraft-regression-tests.sh.
+if [ -t 0 ] && [ -t 1 ] && [ -z "${CI:-}" ]
 then
   CONTAINER_CAN_HAVE_TTY=true
 fi
