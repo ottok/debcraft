@@ -1,3 +1,42 @@
+debcraft (1.0.1) unstable; urgency=medium
+
+  [ Otto Kekäläinen ]
+  * Show the Debcraft logo in the README heading for nicer visuals
+  * Run blhc with --debian to avoid PIE false positives (Closes: #52)
+  * Pass debian/changelog version to help2man (Closes: #51)
+  * Prune build artifacts by ctime instead of mtime
+  * Round prune disk usage to nearest and show binary units
+  * Check for .deb files before using previous build in test and shell
+  * Report all missing build dependencies at once
+  * Prevent diffoscope from receiving multiple current changes files
+  * Guard the symlink loops and the log cleanup in debcraft-analyzer.sh
+  * Don`t require a container tool for actions that never use containers
+  * Validate values of options that take a parameter
+  * Fix update target handling and --yes option detection
+  * Clarify that 'debcraft update' requires a Debian based host
+  * Move 'debcraft update' helper functions to a separate file
+  * Remove unused check_orig_tarball_exists()
+  * Validate gbp branches exist in 'debcraft update' after 'gbp pull'
+  * Fix silent exit in 'debcraft update' when no remote matches Vcs-Git
+  * Follow redirects when checking open Merge Requests on Salsa
+  * Import uploads missing from git history in 'debcraft update'
+  * Respect tag fetch settings of the upstreamvcs remote in 'debcraft update'
+  * Fix handling of multiple tags in revert_import
+  * Gate Salsa Merge Request lookup behind curl and jq availability
+  * Extend tests to run 'debcraft update'
+  * Bugifx: Reuse existing orig tarball also in source-only releases
+  * Add regression tests for builds without a terminal or a branch
+  * Fix spurious 'wait_for' error after PPA upload in 'debcraft release'
+
+  [ Eric Herman ]
+  * set DEBCRAFT_LIB_DIR= correctly if installed with DESTDIR (Closes: #55)
+
+  [ Dominik Stadler ]
+  * Make --tty depend on CONTAINER_CAN_HAVE_TTY also when building
+  * Fix building from tags
+
+ -- Otto Kekäläinen <otto@debian.org>  Sat, 26 Dec 2026 06:06:06 +0000
+
 debcraft (1.0.0) unstable; urgency=medium
 
   * Release version 1.0.0 as Debcraft is now considered ready for wider adoption
